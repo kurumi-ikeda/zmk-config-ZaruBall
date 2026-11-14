@@ -20,10 +20,21 @@
 
 #define ZMK_POINTING_DEFAULT_SCRL_VAL 100
 
+// AML(マウスレイヤー)の挙動設定
+// excluded-positions: ここに書いた位置以外のキーを押すと MOUSE レイヤーが即解除される
+//   45 46 47 63 64 = クリック類(J K L M ,)  / 32 50 70 71 72 = Ctrl Shift Win Alt SandS
+//   74 = lt 2 RET (スクロール) ... Shift+クリックやスクロール中はレイヤーを維持する
+//   68(td0) 76(td1) は意図的に除外しない → 英数/かな を押すとレイヤーが落ちて文字入力に戻れる
+// require-prior-idle-ms: 直前にキーを打っていたらボールが動いてもレイヤーに入らない
+&zip_temp_layer {
+    require-prior-idle-ms = <200>;
+    excluded-positions = <45 46 47 63 64   32 50 70 71 72   74>;
+};
+
 &trackball_listener {
     input-processors = <
                          &zip_xy_transform (INPUT_TRANSFORM_XY_SWAP | INPUT_TRANSFORM_Y_INVERT | INPUT_TRANSFORM_X_INVERT)
-                         &zip_temp_layer MOUSE 900
+                         &zip_temp_layer MOUSE 1200
     >;
 
     scroller {
@@ -132,46 +143,6 @@
             bindings = <&mkp MB5>;
             slow-release;
         };
-
-        mouse_j_k_lclk {
-            timeout-ms = <200>;
-            key-positions = <45 46>;
-            layers = <1>;
-            bindings = <&mkp LCLK>;
-            slow-release;
-        };
-
-        mouse_i_k_mclk {
-            timeout-ms = <200>;
-            key-positions = <44 46>;
-            layers = <1>;
-            bindings = <&mkp MCLK>;
-            slow-release;
-        };
-
-        mouse_l_k_rclk {
-            timeout-ms = <200>;
-            key-positions = <47 46>;
-            layers = <1>;
-            bindings = <&mkp RCLK>;
-            slow-release;
-        };
-
-        mouse_n_m_mb4 {
-            timeout-ms = <200>;
-            key-positions = <63 64>;
-            layers = <1>;
-            bindings = <&mkp MB4>;
-            slow-release;
-        };
-
-        mouse_comma_dot_mb5 {
-            timeout-ms = <200>;
-            key-positions = <64 65>;
-            layers = <1>;
-            bindings = <&mkp MB5>;
-            slow-release;
-        };
     };
 };
 
@@ -228,8 +199,8 @@
             bindings = <
 &trans  &trans  &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans  &trans  &trans
 &trans  &trans  &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &mkp LCLK  &mkp MCLK  &mkp RCLK  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &mkp MB4   &mkp MB5   &trans     &trans  &trans
 &trans  &trans          &trans  &trans  &trans  &trans                                  &trans  &trans                                  &trans
             >;
         };
