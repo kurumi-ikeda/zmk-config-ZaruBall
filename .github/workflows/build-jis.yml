@@ -24,6 +24,7 @@ jobs:
           cd "$workspace"
           west init -l conf
           west update --fetch-opt=--filter=tree:0
+          west zephyr-export
       - name: Build JIS right firmware from editor source
         shell: bash
         run: |
