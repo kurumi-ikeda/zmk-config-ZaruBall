@@ -31,7 +31,7 @@ if [[ "$mode" == all || "$mode" == us ]]; then
 fi
 if [[ "$mode" == all || "$mode" == jis ]]; then
   # Route generated text to a fresh path, then replace only the temp copy.
-  python "$repo/tools/generate_jis.py" --source "$repo/config/ZaruBall.keymap" --output "$out/generated-jis.keymap"
+  python3 "$repo/tools/generate_jis.py" --source "$repo/config/ZaruBall.keymap" --output "$out/generated-jis.keymap"
   cp "$out/generated-jis.keymap" "$cfg/ZaruBall.keymap"
   build ZaruBall-v3x-right-JIS 'ZaruBall_right rgbled_adapter' yes
 fi
