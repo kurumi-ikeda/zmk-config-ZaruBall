@@ -1,0 +1,37 @@
+name: ZaruBall v3.x JIS
+on:
+  push:
+    paths: ['config/**', 'boards/**', 'zephyr/**', 'tools/**', '.github/workflows/build-jis.yml']
+  pull_request:
+    paths: ['config/**', 'boards/**', 'zephyr/**', 'tools/**', '.github/workflows/build-jis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  jis:
+    runs-on: ubuntu-latest
+    container: zmkfirmware/zmk-build-arm:stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test generated bindings
+        run: python -B -m unittest discover -s tools -v
+      - name: Prepare west workspace
+        shell: bash
+        run: |
+          workspace="$(mktemp -d)"
+          echo "ZARU_WORKSPACE=$workspace" >> "$GITHUB_ENV"
+          cp -R config "$workspace/conf"
+          cd "$workspace"
+          west init -l conf
+          west update --fetch-opt=--filter=tree:0
+      - name: Build JIS right firmware from editor source
+        shell: bash
+        run: |
+          bash tools/build-layout.sh "$ZARU_WORKSPACE" jis
+          mkdir -p artifacts-jis
+          cp "$ZARU_WORKSPACE"/zaruball-layouts.*/firmware/* artifacts-jis/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZaruBall-v3x-right-JIS
+          path: artifacts-jis/
+          if-no-files-found: error
