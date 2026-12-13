@@ -1,10 +1,33 @@
+name: ZaruBall v3.x firmware
 on: [push, pull_request, workflow_dispatch]
-
+permissions:
+  contents: read
 jobs:
   build:
-    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@v0.3
-# on: [workflow_dispatch]
-
-# jobs:
-#   build:
-#     uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@main
+    runs-on: ubuntu-latest
+    container: zmkfirmware/zmk-build-arm:stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test generated bindings
+        run: python3 -B -m unittest discover -s tools -v
+      - name: Prepare west workspace
+        shell: bash
+        run: |
+          workspace="$(mktemp -d)"
+          echo "ZARU_WORKSPACE=$workspace" >> "$GITHUB_ENV"
+          cp -R config "$workspace/conf"
+          cd "$workspace"
+          west init -l conf
+          west update --fetch-opt=--filter=tree:0
+          west zephyr-export
+      - name: Build left, JIS right, and recovery firmware
+        shell: bash
+        run: |
+          bash tools/build-layout.sh "$ZARU_WORKSPACE"
+          mkdir -p artifacts-firmware
+          cp "$ZARU_WORKSPACE"/zaruball-layouts.*/firmware/* artifacts-firmware/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: artifacts-firmware/
+          if-no-files-found: error

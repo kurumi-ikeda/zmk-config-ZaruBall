@@ -7,6 +7,13 @@ config ZMK_KEYBOARD_NAME
 config ZMK_SPLIT_ROLE_CENTRAL
     default y
 
+# Ten host profiles plus one slot for the left half.
+config BT_MAX_CONN
+    default 11
+
+config BT_MAX_PAIRED
+    default 11
+
 endif
 
 if SHIELD_ZARUBALL_LEFT || SHIELD_ZARUBALL_RIGHT
