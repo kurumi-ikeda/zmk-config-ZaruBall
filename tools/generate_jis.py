@@ -73,7 +73,7 @@ aliases("LBKT", False, "LEFT_BRACKET")
 aliases("RBKT", False, "RIGHT_BRACKET")
 aliases("BACKSLASH", False, "BSLH")
 aliases("SEMI", False, "SEMICOLON")
-aliases("SQT", False, "SINGLE_QUOTE", "APOSTROPHE")
+aliases("SQT", False, "SINGLE_QUOTE", "APOSTROPHE", "APOS")
 aliases("GRAVE", False, "GRAVE_ACCENT")
 
 aliases("N2", True, "AT", "AT_SIGN")
@@ -233,7 +233,7 @@ def render_target(target: tuple[str, bool], wrappers: tuple[str, ...]) -> str:
     return result
 
 
-def transform(text: str) -> str:
+def transform(text: str, *, by_profile: bool = False) -> str:
     """Return generated DTS text without modifying or accessing any files."""
     if not isinstance(text, str):
         raise TypeError("transform() requires str")
@@ -252,6 +252,7 @@ def transform(text: str) -> str:
     audit: list[str] = []
     morphs: dict[tuple[str, str], str] = {}
     visited: set[int] = set()
+    routes: dict[tuple[str, str], str] = {}
 
     def replace_token(index: int, replacement: str) -> None:
         token = tokens[index]
@@ -270,6 +271,18 @@ def transform(text: str) -> str:
         if pair not in morphs:
             morphs[pair] = f"{PREFIX}m{len(morphs)}"
         return morphs[pair]
+
+    def add_route(start: int, end: int, target: str) -> str:
+        # Bind the original logical key/hold-tap as US, and the proven conversion as JIS.
+        original = "&" + tokens[start + 1].value
+        if end > start + 2:
+            original += " " + " ".join(t.value for t in tokens[start + 2:end])
+        pair = (original, target)
+        label = routes.setdefault(pair, f"{PREFIX}r{len(routes)}")
+        replace_token(start + 1, label)
+        for index in range(start + 2, end):
+            replace_token(index, "")
+        return "&" + label
 
     def record(start: int, end: int, replacement: str) -> None:
         line = bisect.bisect_right(line_starts, tokens[start].start)
@@ -350,9 +363,15 @@ def transform(text: str) -> str:
                     len(tap_values) == 1
                     and ALIASES.get(tap_values[0]) == ("BACKSLASH", False)
                 ):
-                    replace_expression(tap_start, tap_end, "INT3")
                     layer = " ".join(t.value for t in tokens[arg_start:first_end])
-                    record(i, tap_end, f"&lt {layer} INT3")
+                    target = f"&lt {layer} INT3"
+                    if by_profile:
+                        target = add_route(i, tap_end, target)
+                    else:
+                        replace_expression(tap_start, tap_end, "INT3")
+                    record(i, tap_end, target)
+                elif by_profile and decode_key(tap_values) is not None:
+                    raise ValueError("JIS symbol in layer-tap needs an explicit conversion rule")
                 i = tap_end
                 continue
 
@@ -390,13 +409,21 @@ def transform(text: str) -> str:
             fixed_shifted = forced_shift and low_target[1]
 
             if natural_pair or fixed_shifted:
-                replace_expression(arg_start, first_end, low)
-                record(i, first_end, f"&kp {low}")
+                replacement = f"&kp {low}"
+                if by_profile:
+                    replacement = add_route(i, first_end, replacement)
+                else:
+                    replace_expression(arg_start, first_end, low)
+                record(i, first_end, replacement)
             else:
                 label = morph_label(low, high)
-                replace_token(i + 1, label)
-                replace_expression(arg_start, first_end, "")
-                record(i, first_end, f"&{label}")
+                replacement = f"&{label}"
+                if by_profile:
+                    replacement = add_route(i, first_end, replacement)
+                else:
+                    replace_token(i + 1, label)
+                    replace_expression(arg_start, first_end, "")
+                record(i, first_end, replacement)
 
             i = first_end
 
@@ -406,7 +433,8 @@ def transform(text: str) -> str:
 
     header = newline.join([
         f"/* {MARKER}",
-        " * Generated Windows Japan 106/109 variant; IME off.",
+        (" * Generated per-endpoint US/Windows JIS variant."
+         if by_profile else " * Generated Windows Japan 106/109 variant; IME off."),
         " * Edit the canonical US keymap and regenerate this file.",
         " */",
         "",
@@ -451,6 +479,18 @@ def transform(text: str) -> str:
             ])
         trailer.extend(["    };", "};"])
 
+    if by_profile:
+        trailer.extend(["", "/ {", "    behaviors {"])
+        for (us, jis), label in routes.items():
+            trailer.extend([
+                f"        {label}: {label} {{",
+                '            compatible = "zaruball,behavior-host-route";',
+                "            #binding-cells = <0>;",
+                f"            bindings = <{us}>, <{jis}>;",
+                "        };",
+            ])
+        trailer.extend(["    };", "};"])
+
     if not output.endswith(("\r", "\n")):
         output += newline
     return output + newline.join(trailer) + newline
@@ -470,6 +510,8 @@ def main() -> int:
     )
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--by-profile", action="store_true",
+                        help="generate US/JIS routing by Bluetooth profile, preserving the canonical Bluetooth layer")
     args = parser.parse_args()
 
     try:
@@ -482,7 +524,8 @@ def main() -> int:
 
         # Binary reads preserve CRLF, UTF-8 BOM, and all source bytes.
         original = args.source.read_bytes()
-        generated = transform(original.decode("utf-8")).encode("utf-8")
+        generated = transform(original.decode("utf-8"),
+                              by_profile=args.by_profile).encode("utf-8")
 
         # Perform all parsing and validation before opening the output.
         if same_file(args.source, args.output):

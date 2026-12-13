@@ -20,7 +20,7 @@ jobs:
           west init -l conf
           west update --fetch-opt=--filter=tree:0
           west zephyr-export
-      - name: Build left, JIS right, and recovery firmware
+      - name: Build left, profile-aware right, and recovery firmware
         shell: bash
         run: |
           bash tools/build-layout.sh "$ZARU_WORKSPACE"

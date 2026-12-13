@@ -28,14 +28,14 @@ build ZaruBall-v3x-left-common 'ZaruBall_left rgbled_adapter' no
 build settings_reset 'settings_reset' no
 
 # Apply Windows JIS conversion only to the right side's temporary copy.
-python3 "$repo/tools/generate_jis.py" --source "$repo/config/ZaruBall.keymap" --output "$out/generated-jis.keymap"
+python3 "$repo/tools/generate_jis.py" --source "$repo/config/ZaruBall.keymap" --output "$out/generated-jis.keymap" --by-profile
 cp "$out/generated-jis.keymap" "$cfg/ZaruBall.keymap"
-build ZaruBall-v3x-right-JIS 'ZaruBall_right rgbled_adapter' yes
-final_config="$out/ZaruBall-v3x-right-JIS/zephyr/.config"
+build ZaruBall-v3x-right-ProfileLayout 'ZaruBall_right rgbled_adapter' yes
+final_config="$out/ZaruBall-v3x-right-ProfileLayout/zephyr/.config"
 grep -Fx 'CONFIG_ZMK_SPLIT_ROLE_CENTRAL=y' "$final_config"
 grep -Fx 'CONFIG_ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS=1' "$final_config"
 grep -Fx 'CONFIG_BT_MAX_CONN=11' "$final_config"
 grep -Fx 'CONFIG_BT_MAX_PAIRED=11' "$final_config"
-grep -q 'zaruball_jis_gen_' "$out/ZaruBall-v3x-right-JIS/zephyr/zephyr.dts"
+grep -q 'zaruball,behavior-host-route' "$out/ZaruBall-v3x-right-ProfileLayout/zephyr/zephyr.dts"
 (cd "$out/firmware" && sha256sum -- *.uf2 > SHA256SUMS)
 printf 'Firmware: %s/firmware\n' "$out"

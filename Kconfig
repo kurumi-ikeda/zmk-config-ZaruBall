@@ -1,0 +1,4 @@
+config ZMK_ZARUBALL_HOST_LAYOUT
+    bool "ZaruBall layout by Bluetooth profile"
+    default y
+    depends on ZMK_SPLIT_ROLE_CENTRAL

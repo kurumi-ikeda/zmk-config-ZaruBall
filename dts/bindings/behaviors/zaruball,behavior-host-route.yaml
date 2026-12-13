@@ -1,0 +1,7 @@
+description: Choose US/JIS key behavior for the current host
+compatible: "zaruball,behavior-host-route"
+include: zero_param.yaml
+properties:
+  bindings:
+    type: phandle-array
+    required: true
